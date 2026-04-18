@@ -1,0 +1,132 @@
+/*
+ * Persian stemming algorithm
+ * This algorithm follows a rule-based approach for affix stripping
+ * inspired by Taghva's and others' research on Persian morphology.
+ */
+
+stringescapes {}
+
+/* Unicode Persian characters */
+stringdef a     '{U+0627}'  // Alef
+stringdef a_m   '{U+0622}'  // Alef-Madda
+stringdef b     '{U+0628}'  // Beh
+stringdef p     '{U+067E}'  // Peh
+stringdef t     '{U+062A}'  // Teh
+stringdef s_s   '{U+062B}'  // Seuh
+stringdef j     '{U+062C}'  // Jeem
+stringdef ch    '{U+0686}'  // Cheh
+stringdef h_h   '{U+062D}'  // Heh-Hovvaz
+stringdef kh    '{U+062E}'  // Kheh
+stringdef d     '{U+062F}'  // Dal
+stringdef z_z   '{U+0630}'  // Zal
+stringdef r     '{U+0631}'  // Reh
+stringdef z     '{U+0632}'  // Zeh
+stringdef zh    '{U+0698}'  // Zheh
+stringdef s     '{U+0633}'  // Seen
+stringdef sh    '{U+0634}'  // Sheen
+stringdef sad   '{U+0635}'  // Sad
+stringdef zad   '{U+0636}'  // Zad
+stringdef ta    '{U+0637}'  // Ta
+stringdef za    '{U+0638}'  // Za
+stringdef ayn   '{U+0639}'  // Ayn
+stringdef ghyn  '{U+063A}'  // Ghyn
+stringdef f     '{U+0641}'  // Feh
+stringdef gh    '{U+0642}'  // Ghaf
+stringdef k     '{U+06A9}'  // Keheh (Persian)
+stringdef k_a   '{U+0643}'  // Kaf (Arabic)
+stringdef g     '{U+06AF}'  // Gaf
+stringdef l     '{U+0644}'  // Lam
+stringdef m     '{U+0645}'  // Meem
+stringdef n     '{U+0646}'  // Noon
+stringdef v     '{U+0648}'  // Vav
+stringdef h     '{U+0647}'  // Heh
+stringdef y     '{U+06CC}'  // Yeh (Persian)
+stringdef y_a   '{U+064A}'  // Yeh (Arabic)
+stringdef t_m   '{U+0629}'  // Teh-Marbuta (Arabic)
+stringdef zwnj  '{U+200C}'  // Zero Width Non-Joiner
+
+routines (
+    normalize
+    mark_regions
+    remove_prefixes
+    remove_suffixes
+)
+
+externals ( stem )
+
+integers ( p1 )
+
+define normalize as (
+    repeat (
+        [substring] among (
+            '{y_a}' (<- '{y}')
+            '{k_a}' (<- '{k}')
+            '{t_m}' (<- '{h}')
+            '{a_m}' (<- '{a}')
+        ) or next
+    )
+)
+
+define mark_regions as (
+    $p1 = limit
+    /* Region p1 is the part after the first 3 characters. 
+       Preserving at least a 3-char stem for Persian words. */
+    test ( hop 3 $p1 = c )
+)
+
+define remove_prefixes as (
+    [substring] among (
+        /* Verb prefixes: mi-, nemi-, be- */
+        '{m}{y}{zwnj}'
+        '{m}{y} '
+        '{n}{m}{y}{zwnj}'
+        '{n}{m}{y} '
+        '{b}{y}{zwnj}'
+        (delete)
+    )
+)
+
+define remove_suffixes as (
+    backwardmode (
+        [substring] among (
+            /* Comparative/Superlative */
+            '{t}{r}{y}{n}'
+            '{t}{r}'
+            
+            /* Plurals and common suffixes */
+            '{h}{a}'
+            '{a}{n}'
+            '{a}{t}'
+            '{y}{n}'
+            '{v}{n}'
+            
+            /* Possessive Clitics */
+            '{m}{a}{n}'
+            '{t}{a}{n}'
+            '{sh}{a}{n}'
+            '{a}{m}'
+            '{a}{t}'
+            '{a}{sh}'
+            
+            /* Verbal endings (1st/2nd/3rd person) */
+            '{y}{m}'
+            '{y}{d}'
+            '{n}{d}'
+            '{y}'
+            '{m}'
+            
+            /* Handling ZWNJ before suffixes */
+            '{zwnj}{h}{a}'
+        )
+        /* Only delete if it stays within p1 to avoid over-stemming */
+        p1 <= c
+        delete
+    )
+)
+
+define stem as (
+    do normalize
+    do mark_regions
+    do remove_prefixes
+    do remove_suffixes
+)
